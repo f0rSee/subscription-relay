@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { Profile, ProfileNode } from "@/api/types"
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import { Badge } from "@/components/reui/badge"
@@ -7,7 +7,6 @@ import {
   FrameDescription,
   FrameHeader,
   FramePanel,
-  FrameTitle,
 } from "@/components/reui/frame"
 import {
   Sortable,
@@ -28,9 +27,7 @@ interface NodeOrderViewProps {
   profiles: Profile[]
   selectedProfileId: string
   onProfileChange: (id: string) => void
-  nodes: ProfileNode[]
-  loading: boolean
-  error: string
+  onLoad: (id: string) => Promise<ProfileNode[]>
   onSave: (profileId: string, nodes: ProfileNode[]) => Promise<void>
 }
 
@@ -38,12 +35,29 @@ export function NodeOrderView({
   profiles,
   selectedProfileId,
   onProfileChange,
-  nodes: loadedNodes,
-  loading,
-  error,
+  onLoad,
   onSave,
 }: NodeOrderViewProps) {
-  const [nodes, setNodes] = useState(loadedNodes)
+  const [nodes, setNodes] = useState<ProfileNode[]>([])
+  const [loading, setLoading] = useState(Boolean(selectedProfileId))
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    if (!selectedProfileId) return
+    let current = true
+    void onLoad(selectedProfileId)
+      .then((result) => {
+        if (current) setNodes(result)
+      })
+      .catch((reason) => {
+        if (current) setError(reason instanceof Error ? reason.message : "Ошибка загрузки")
+      })
+      .finally(() => {
+        if (current) setLoading(false)
+      })
+    return () => { current = false }
+  }, [selectedProfileId, onLoad])
+
   const [saveError, setSaveError] = useState("")
   const [saving, setSaving] = useState(false)
 
@@ -97,17 +111,14 @@ export function NodeOrderView({
   return (
     <Frame spacing="sm">
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-4">
-        <div>
-          <FrameTitle>Порядок серверов</FrameTitle>
-          <FrameDescription>
-            Источники идут в порядке профиля; здесь серверы сортируются внутри каждой группы.
-          </FrameDescription>
-        </div>
+        <FrameDescription>Перетаскивайте серверы внутри источника. Порядок сохраняется сразу.</FrameDescription>
         <div className="flex items-center gap-2">
           {saving && <span className="text-xs text-muted-foreground">Сохраняю…</span>}
-          <Select value={selectedProfileId} onValueChange={(value) => value && onProfileChange(value)}>
+          <Select disabled={saving} value={selectedProfileId} onValueChange={(value) => value && onProfileChange(value)}>
             <SelectTrigger className="w-52" aria-label="Выберите профиль">
-              <SelectValue placeholder="Выберите профиль" />
+              <SelectValue placeholder="Выберите профиль">
+                {profiles.find((profile) => profile.id === selectedProfileId)?.name}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {profiles.map((profile) => (
@@ -122,7 +133,7 @@ export function NodeOrderView({
       {(error || saveError) && (
         <Alert variant="destructive" role="status">
           <TriangleAlertIcon aria-hidden="true" />
-          <AlertTitle>Порядок не сохранён</AlertTitle>
+          <AlertTitle>{saveError ? "Порядок не сохранён" : "Не удалось загрузить серверы"}</AlertTitle>
           <AlertDescription>{saveError || error}</AlertDescription>
         </Alert>
       )}
@@ -132,7 +143,7 @@ export function NodeOrderView({
             <Skeleton key={index} className="h-14 w-full rounded-lg" />
           ))}
         </div>
-      ) : nodes.length ? (
+      ) : error ? null : nodes.length ? (
         <div className="grid gap-5">
           {groups.map((group, groupIndex) => (
             <section key={group.id} className="grid gap-2">
@@ -140,9 +151,6 @@ export function NodeOrderView({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
                     {groupIndex + 1}. {group.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Приоритет источника настраивается в профиле
                   </p>
                 </div>
                 <Badge variant="outline" size="sm">
@@ -185,7 +193,7 @@ export function NodeOrderView({
                           {node.protocol.toUpperCase()}
                         </Badge>
                         {node.duplicate && (
-                          <Badge variant="warning-outline" size="sm">
+                          <Badge variant="warning-light" size="sm">
                             Дубликат
                           </Badge>
                         )}

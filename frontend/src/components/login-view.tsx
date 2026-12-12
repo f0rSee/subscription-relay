@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import {
   Frame,
-  FrameDescription,
   FrameHeader,
   FramePanel,
   FrameTitle,
@@ -43,18 +42,12 @@ export function LoginView({ adminConfigured, onLogin }: LoginViewProps) {
           <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <RadioTowerIcon className="size-5" aria-hidden="true" />
           </div>
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight">Subscription Relay</h1>
-            <p className="text-sm text-muted-foreground">Панель управления подписками</p>
-          </div>
+          <h1 className="text-lg font-semibold tracking-tight">Subscription Relay</h1>
         </div>
 
         <Frame spacing="lg">
           <FrameHeader>
             <FrameTitle className="text-base">Вход администратора</FrameTitle>
-            <FrameDescription>
-              Управляйте источниками и порядком серверов без перезапуска сервиса.
-            </FrameDescription>
           </FrameHeader>
           <FramePanel>
             {!adminConfigured ? (

@@ -41,6 +41,7 @@ export type DashboardView =
 
 interface DashboardSidebarProps {
   activeView: DashboardView
+  proxiesCount: number
   subscriptionsCount: number
   profilesCount: number
   nodesCount: number
@@ -65,6 +66,7 @@ const navigationGroups = [
         id: "proxies",
         label: "Прокси",
         icon: RouteIcon,
+        countKey: "proxiesCount",
       },
       {
         id: "profiles",
@@ -81,11 +83,11 @@ const navigationGroups = [
     ],
   },
   {
-    label: "Наблюдение",
+    label: "Активность",
     items: [
       {
         id: "logs",
-        label: "Логи",
+        label: "Журнал запросов",
         icon: ScrollTextIcon,
         countKey: "logsCount",
       },
@@ -109,14 +111,22 @@ const navigationGroups = [
   },
 ] as const
 
+export function ViewTitle({ view }: { view: DashboardView }) {
+  for (const group of navigationGroups) {
+    const item = group.items.find((item) => item.id === view)
+    if (item) return <h1 className="text-2xl font-semibold tracking-tight">{item.label}</h1>
+  }
+}
+
 const themeOptions = [
-  { value: "system", label: "Устройство", icon: MonitorIcon },
+  { value: "system", label: "Система", icon: MonitorIcon },
   { value: "light", label: "Светлая", icon: SunIcon },
   { value: "dark", label: "Тёмная", icon: MoonIcon },
 ] as const
 
 export function DashboardSidebar({
   activeView,
+  proxiesCount,
   subscriptionsCount,
   profilesCount,
   nodesCount,
@@ -129,6 +139,7 @@ export function DashboardSidebar({
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const { theme = "system", setTheme } = useTheme()
   const counts = {
+    proxiesCount,
     subscriptionsCount,
     profilesCount,
     nodesCount,
@@ -153,7 +164,6 @@ export function DashboardSidebar({
           </div>
           <div className="min-w-0 leading-tight group-data-[collapsible=icon]:hidden">
             <p className="truncate text-sm font-semibold">Subscription Relay</p>
-            <p className="truncate text-xs text-sidebar-foreground/60">Control center</p>
           </div>
         </div>
       </SidebarHeader>
@@ -205,7 +215,7 @@ export function DashboardSidebar({
                 role="radio"
                 aria-checked={selected}
                 className={cn(
-                  "flex min-w-0 flex-col items-center gap-1 rounded-md px-1 py-2 text-[10px] text-sidebar-foreground/65 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                  "flex min-w-0 flex-col items-center gap-1 rounded-md px-1 py-2 text-xs text-sidebar-foreground/65 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                   selected && "bg-sidebar-accent text-sidebar-accent-foreground",
                 )}
                 onClick={() => setTheme(option.value)}
@@ -233,6 +243,7 @@ export function DashboardSidebar({
               type="button"
               size="lg"
               tooltip={`Выйти: ${username}`}
+              aria-label={`Выйти: ${username}`}
               onClick={() => void onLogout()}
             >
               <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent font-medium text-sidebar-accent-foreground">

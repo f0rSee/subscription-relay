@@ -5,7 +5,7 @@ import {
   Frame,
   FrameHeader,
   FramePanel,
-  FrameTitle,
+  FrameDescription,
 } from "@/components/reui/frame"
 import { Button } from "@/components/ui/button"
 import {
@@ -141,10 +141,8 @@ export function ProxiesView({
 
   return (
     <Frame spacing="sm">
-      <FrameHeader className="flex-row items-center justify-between gap-4">
-        <div>
-          <FrameTitle>Прокси</FrameTitle>
-        </div>
+      <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
+        <FrameDescription>Выберите прокси в разделе «Источники», чтобы обновлять через него подписку.</FrameDescription>
         <ProxyDialog onSave={(name, url) => onCreate({ name, url })} />
       </FrameHeader>
       {(error || actionError) && (
@@ -158,20 +156,20 @@ export function ProxiesView({
       {loading ? (
         <Skeleton className="h-24 w-full" />
       ) : proxies.length === 0 ? (
-        <FramePanel className="text-sm text-muted-foreground">Прокси пока нет.</FramePanel>
+        <FramePanel className="text-sm text-muted-foreground">Прокси пока нет. Все источники обновляются напрямую.</FramePanel>
       ) : (
         <FramePanel className="divide-y p-0!">
           {proxies.map((proxy) => {
-            const assigned = subscriptions.filter((source) => source.proxy_id === proxy.id).length
+            const assigned = subscriptions.filter((source) => source.proxy_id === proxy.id)
             return (
               <div key={proxy.id} className="flex min-w-0 items-center gap-4 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{proxy.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{proxy.url_hint}</p>
+                  <p className="mt-1 text-xs wrap-anywhere text-muted-foreground">
+                    {assigned.length ? assigned.map((source) => source.name).join(", ") : "Не используется"}
+                  </p>
                 </div>
-                <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                  Источников: {assigned}
-                </span>
                 <div className="flex shrink-0 items-center gap-1">
                   <ProxyDialog
                     proxy={proxy}

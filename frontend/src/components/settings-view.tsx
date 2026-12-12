@@ -29,16 +29,16 @@ interface SettingsViewProps {
 const settingItems = [
   {
     key: "deduplicate_servers",
-    title: "Дедупликация серверов",
+    title: "Скрывать дубликаты",
     description:
-      "Убирать повторяющиеся серверы при объединении нескольких источников. По умолчанию выключено.",
+      "Оставлять по одной копии сервера при объединении источников.",
     icon: ListFilterIcon,
   },
   {
     key: "request_logging_enabled",
-    title: "Логи запросов",
+    title: "Журнал запросов",
     description:
-      "Сохранять историю обращений к URL подписок. Уже записанные логи не удаляются при выключении.",
+      "Записывать запросы подписок. При отключении старые записи сохранятся.",
     icon: ScrollTextIcon,
   },
   {
@@ -79,13 +79,7 @@ export function SettingsView({ settings, loading, error, onUpdate }: SettingsVie
   }
 
   return (
-    <Frame spacing="sm">
-      <FrameHeader>
-        <FrameTitle>Настройки relay</FrameTitle>
-        <FrameDescription>
-          Изменения применяются сразу и хранятся в подключённой базе данных.
-        </FrameDescription>
-      </FrameHeader>
+    <div className="grid gap-6">
       {(error || saveError) && (
         <Alert variant="destructive" role="status">
           <TriangleAlertIcon aria-hidden="true" />
@@ -131,7 +125,7 @@ export function SettingsView({ settings, loading, error, onUpdate }: SettingsVie
           <FrameHeader>
             <FrameTitle>Устройство по умолчанию</FrameTitle>
             <FrameDescription>
-              Параметры устройства для запросов к провайдерам подписок. Для каждого источника можно задать свои значения в разделе «Источники».
+              Эти данные получают провайдеры, если в источнике не указано другое устройство.
             </FrameDescription>
           </FrameHeader>
           <FramePanel>
@@ -148,6 +142,6 @@ export function SettingsView({ settings, loading, error, onUpdate }: SettingsVie
           Сохраняю…
         </p>
       )}
-    </Frame>
+    </div>
   )
 }

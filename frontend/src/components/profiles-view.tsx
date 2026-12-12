@@ -17,7 +17,6 @@ import {
   FrameDescription,
   FrameHeader,
   FramePanel,
-  FrameTitle,
 } from "@/components/reui/frame"
 import {
   Sortable,
@@ -46,7 +45,7 @@ import {
   KeyRoundIcon,
   PencilIcon,
   PlusIcon,
-  RadioIcon,
+  ListOrderedIcon,
   RotateCwIcon,
   Trash2Icon,
   TriangleAlertIcon,
@@ -61,6 +60,7 @@ interface ProfilesViewProps {
   onRetry: () => void
   onCreate: (input: ProfileInput) => Promise<void>
   onUpdate: (profile: Profile, input: ProfileUpdateInput) => Promise<Profile>
+  onOrder: (id: string) => void
   onDelete: (profile: Profile) => Promise<void>
 }
 
@@ -149,7 +149,7 @@ function ProfileSourcesEditor({
                       {source.subscription.name}
                     </p>
                     {!source.subscription.enabled && (
-                      <Badge variant="warning-outline" size="xs">
+                      <Badge variant="warning-light" size="xs">
                         Глобально выключен
                       </Badge>
                     )}
@@ -339,7 +339,7 @@ function EditProfileDialog({
           <DialogHeader>
             <DialogTitle>Настройки профиля</DialogTitle>
             <DialogDescription>
-              Название, состав и порядок источников применяются к публичной ссылке.
+              Изменения применятся при следующем запросе профиля.
             </DialogDescription>
           </DialogHeader>
           <div className="my-5 grid min-h-0 gap-5 overflow-y-auto pr-1">
@@ -356,7 +356,7 @@ function EditProfileDialog({
             <fieldset className="grid gap-2">
               <legend className="text-sm font-medium">Источники и порядок</legend>
               <p className="text-xs text-muted-foreground">
-                Серверы группируются по источникам сверху вниз.
+                Перетащите источник выше, чтобы его серверы шли первыми.
               </p>
               <ProfileSourcesEditor
                 sources={sources}
@@ -412,6 +412,7 @@ export function ProfilesView({
   onRetry,
   onCreate,
   onUpdate,
+  onOrder,
   onDelete,
 }: ProfilesViewProps) {
   const [pendingId, setPendingId] = useState("")
@@ -442,13 +443,8 @@ export function ProfilesView({
 
   return (
     <Frame spacing="sm">
-      <FrameHeader className="flex-row items-center justify-between gap-4">
-        <div className="min-w-0">
-          <FrameTitle>Профили выдачи</FrameTitle>
-          <FrameDescription>
-            Отдельные ссылки с независимым составом и приоритетом источников.
-          </FrameDescription>
-        </div>
+      <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3">
+        <FrameDescription>Скопируйте ссылку профиля в приложение на устройстве.</FrameDescription>
         <NewProfileDialog subscriptions={subscriptions} onCreate={onCreate} />
       </FrameHeader>
       {error && (
@@ -463,7 +459,7 @@ export function ProfilesView({
           </AlertAction>
         </Alert>
       )}
-      <div className="grid gap-2 md:grid-cols-2">
+      <div className="grid gap-2 xl:grid-cols-2">
         {loading
           ? Array.from({ length: 4 }).map((_, index) => (
               <Skeleton key={index} className="h-36 rounded-xl" />
@@ -476,19 +472,16 @@ export function ProfilesView({
               return (
                 <FramePanel key={profile.id}>
                   <div className="flex items-start gap-3">
-                    <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
-                      <RadioIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                    </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{profile.name}</p>
-                        {profile.is_default && <Badge variant="info-outline">Основной</Badge>}
+                        <p className="font-medium wrap-anywhere">{profile.name}</p>
+                        {profile.is_default && <Badge variant="info-light">Основной</Badge>}
                         {!profile.enabled && (
-                          <Badge variant="warning-outline">Выключен</Badge>
+                          <Badge variant="warning-light">Выключен</Badge>
                         )}
                       </div>
                       <p
-                        className="mt-1 truncate text-xs text-muted-foreground"
+                        className="mt-1 wrap-anywhere text-xs text-muted-foreground"
                         title={sourceNames.join(" → ")}
                       >
                         {sourceNames.length
@@ -521,7 +514,11 @@ export function ProfilesView({
                       onClick={() => void copyUrl(profile)}
                     >
                       <CopyIcon aria-hidden="true" />
-                      Копировать URL
+                      Скопировать ссылку
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => onOrder(profile.id)}>
+                      <ListOrderedIcon aria-hidden="true" />
+                      Серверы
                     </Button>
                     <EditProfileDialog
                       profile={profile}
@@ -551,7 +548,7 @@ export function ProfilesView({
               )
             })}
         {!loading && profiles.length === 0 && (
-          <FramePanel className="md:col-span-2">
+          <FramePanel className="xl:col-span-2">
             <p className="py-8 text-center text-sm text-muted-foreground">
               Профилей пока нет.
             </p>
