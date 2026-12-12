@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 
-interface RecordListProps<T> {
+interface RecordListProps<T extends { id: string }> {
   records: T[]
   columns: ColumnDef<DataGridFeatures, T>[]
   loading: boolean
