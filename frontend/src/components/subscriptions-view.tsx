@@ -358,7 +358,7 @@ export function SubscriptionsView(props: SubscriptionsViewProps) {
         columns={columns}
         loading={loading}
         pageSize={10}
-        placeholder="Название, адрес или прокси"
+        placeholder="Поиск источника"
         searchText={(row) =>
           [row.name, row.url_hint, proxyLabel(proxies, row.proxy_id ?? "direct")].join(" ")
         }

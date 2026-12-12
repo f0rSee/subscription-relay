@@ -109,7 +109,7 @@ export function DevicesView({ devices, loading, error, onRefresh }: DevicesViewP
       columns={columns}
       loading={loading}
       records={devices}
-      placeholder="Устройство, IP или профиль"
+      placeholder="Поиск устройств"
       searchText={(row) => [row.name, row.ip_address, row.user_agent, row.last_profile_name].join(" ")}
       initialSort={[{ id: "last_seen_at", desc: true }]}
       empty="Устройства появятся после первого запроса подписки."

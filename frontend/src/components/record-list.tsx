@@ -181,7 +181,7 @@ export function RecordList<T extends { id: string }>({
                 <p className="py-8 text-center text-sm text-muted-foreground">{message}</p>
               ) : (
                 table.getRowModel().rows.map((row) => (
-                  <dl key={row.id} className="grid grid-cols-2 gap-3 p-3 @xl:grid-cols-3">
+                  <dl key={row.id} className="grid grid-flow-row-dense grid-cols-2 gap-3 p-3 @xl:grid-cols-3">
                     {row.getVisibleCells().map((cell) => (
                       <div
                         key={cell.id}

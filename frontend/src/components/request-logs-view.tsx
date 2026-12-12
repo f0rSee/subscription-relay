@@ -112,7 +112,7 @@ export function RequestLogsView({ logs, loading, error, onRefresh }: RequestLogs
       columns={columns}
       loading={loading}
       records={logs}
-      placeholder="Профиль, клиент, IP или код ответа"
+      placeholder="Поиск запросов"
       searchText={(row) =>
         [
           row.profile_name,
@@ -139,7 +139,7 @@ export function RequestLogsView({ logs, loading, error, onRefresh }: RequestLogs
       {error && (
         <Alert variant="destructive" className="mb-2" role="status">
           <TriangleAlertIcon aria-hidden="true" />
-          <AlertTitle>Не удалось загрузить логи</AlertTitle>
+          <AlertTitle>Не удалось загрузить журнал</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
