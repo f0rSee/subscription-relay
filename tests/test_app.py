@@ -1402,3 +1402,55 @@ def test_device_changes_discard_inflight_results(tmp_path, monkeypatch, change, 
         assert base64.b64decode(refreshed.content) == new_body
 
     asyncio.run(with_client(app, scenario))
+
+
+def test_independent_profiles_refresh_in_parallel(tmp_path, monkeypatch):
+    from sqlalchemy import select
+
+    from backend.app.models import (
+        ClientDevice,
+        Profile,
+        ProfileSubscription,
+        Subscription,
+    )
+
+    app = create_app(settings_for(tmp_path))
+    runtime = app.state.runtime
+    barrier = asyncio.Barrier(2)
+
+    async def fetch(url, *args):
+        await asyncio.wait_for(barrier.wait(), timeout=10)
+        host = "second" if "second.example" in url else "first"
+        return f"vless://id@{host}.example:443#Node\n".encode(), httpx.Headers()
+
+    monkeypatch.setattr("backend.app.services.subscriptions.fetch_subscription", fetch)
+
+    async def scenario(client):
+        async with runtime.database.sessions() as session:
+            source = Subscription(
+                name="Second",
+                url_ciphertext=runtime.secret_box.encrypt("https://second.example/sub"),
+            )
+            profile = Profile(name="Second", token="second-profile")
+            session.add_all([source, profile])
+            await session.flush()
+            session.add(
+                ProfileSubscription(profile_id=profile.id, subscription_id=source.id)
+            )
+            await session.commit()
+
+        first, second = await asyncio.gather(
+            client.get(f"/s/{runtime.settings.relay_token}"),
+            client.get("/s/second-profile"),
+        )
+        assert first.status_code == second.status_code == 200
+        assert base64.b64decode(first.content) == b"vless://id@first.example:443#Node\n"
+        assert (
+            base64.b64decode(second.content) == b"vless://id@second.example:443#Node\n"
+        )
+        async with runtime.database.sessions() as session:
+            assert (
+                await session.scalars(select(ClientDevice.request_count))
+            ).one() == 2
+
+    asyncio.run(with_client(app, scenario))

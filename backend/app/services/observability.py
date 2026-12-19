@@ -5,6 +5,8 @@ import logging
 from datetime import UTC, datetime
 
 from fastapi import Request
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ..models import ClientDevice, Profile, RequestLog
 from ..runtime import AppRuntime
@@ -47,28 +49,27 @@ async def record_subscription_request(
                         f"{runtime.settings.session_secret}\0{ip_address}\0{user_agent}"
                     ).encode()
                 ).hexdigest()
-                device = await session.get(ClientDevice, device_id)
-                if device is None:
-                    device = ClientDevice(
-                        id=device_id,
-                        name=client_name,
-                        user_agent=user_agent,
-                        ip_address=ip_address,
-                        request_count=1,
-                        last_profile_name=profile.name,
-                        last_status_code=status_code,
-                        first_seen_at=now,
-                        last_seen_at=now,
+                insert = (
+                    sqlite_insert
+                    if session.get_bind().dialect.name == "sqlite"
+                    else pg_insert
+                )
+                fields = dict(
+                    name=client_name,
+                    user_agent=user_agent,
+                    ip_address=ip_address,
+                    last_profile_name=profile.name,
+                    last_status_code=status_code,
+                    last_seen_at=now,
+                )
+                await session.execute(
+                    insert(ClientDevice)
+                    .values(id=device_id, request_count=1, first_seen_at=now, **fields)
+                    .on_conflict_do_update(
+                        index_elements=[ClientDevice.id],
+                        set_=dict(fields, request_count=ClientDevice.request_count + 1),
                     )
-                    session.add(device)
-                else:
-                    device.name = client_name
-                    device.user_agent = user_agent
-                    device.ip_address = ip_address
-                    device.request_count += 1
-                    device.last_profile_name = profile.name
-                    device.last_status_code = status_code
-                    device.last_seen_at = now
+                )
 
             if request_logging_enabled:
                 session.add(
