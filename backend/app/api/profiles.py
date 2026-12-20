@@ -3,7 +3,7 @@ from __future__ import annotations
 import secrets
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..dependencies import SessionDep, SettingsDep
@@ -22,7 +22,7 @@ from ..schemas import (
     UpdatedResponse,
 )
 from ..services.presenters import profile_traffic_response
-from ..services.profiles import profile_nodes
+from ..services.profiles import active_profile_nodes, profile_nodes
 from ..services.traffic import (
     ProfileTraffic,
     profile_traffic_summaries,
@@ -234,7 +234,7 @@ async def list_profile_nodes(
     rows = await profile_nodes(session, profile_id)
     seen: set[str] = set()
     result: list[ProfileNodeResponse] = []
-    for node, subscription, _, _ in rows:
+    for node in rows:
         duplicate = node.fingerprint in seen
         seen.add(node.fingerprint)
         result.append(
@@ -243,8 +243,8 @@ async def list_profile_nodes(
                 name=node.name,
                 protocol=node.protocol,
                 host=node.host,
-                subscription_id=subscription.id,
-                subscription_name=subscription.name,
+                subscription_id=node.subscription_id,
+                subscription_name=node.subscription_name,
                 duplicate=duplicate,
             )
         )
@@ -261,8 +261,7 @@ async def update_node_order(
         raise HTTPException(status_code=422, detail="Node ids must be unique")
     if await session.get(Profile, profile_id) is None:
         raise HTTPException(status_code=404, detail="Profile not found")
-    valid_rows = await profile_nodes(session, profile_id)
-    valid_ids = {node.id for node, _, _, _ in valid_rows}
+    valid_ids = set(await session.scalars(active_profile_nodes(profile_id)))
     if not set(payload.node_ids).issubset(valid_ids):
         raise HTTPException(status_code=422, detail="Unknown node in order")
 
@@ -271,13 +270,13 @@ async def update_node_order(
             ProfileNodePreference.profile_id == profile_id
         )
     )
-    for position, node_id in enumerate(payload.node_ids):
-        session.add(
-            ProfileNodePreference(
-                profile_id=profile_id,
-                node_id=node_id,
-                position=position,
-            )
+    if payload.node_ids:
+        await session.execute(
+            insert(ProfileNodePreference),
+            [
+                dict(profile_id=profile_id, node_id=node_id, position=position)
+                for position, node_id in enumerate(payload.node_ids)
+            ],
         )
     await session.commit()
     return UpdatedResponse(updated=len(payload.node_ids))

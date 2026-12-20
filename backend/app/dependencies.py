@@ -12,14 +12,14 @@ from .runtime import AppRuntime
 from .security import SecretBox, SessionManager
 
 
-def get_runtime(request: Request) -> AppRuntime:
+async def get_runtime(request: Request) -> AppRuntime:
     return request.app.state.runtime
 
 
 RuntimeDep = Annotated[AppRuntime, Depends(get_runtime)]
 
 
-def get_database(runtime: RuntimeDep) -> Database:
+async def get_database(runtime: RuntimeDep) -> Database:
     return runtime.database
 
 
@@ -37,21 +37,21 @@ SessionDep = Annotated[
 ]
 
 
-def get_settings(runtime: RuntimeDep) -> Settings:
+async def get_settings(runtime: RuntimeDep) -> Settings:
     return runtime.settings
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def get_secret_box(runtime: RuntimeDep) -> SecretBox:
+async def get_secret_box(runtime: RuntimeDep) -> SecretBox:
     return runtime.secret_box
 
 
 SecretBoxDep = Annotated[SecretBox, Depends(get_secret_box)]
 
 
-def get_session_manager(runtime: RuntimeDep) -> SessionManager:
+async def get_session_manager(runtime: RuntimeDep) -> SessionManager:
     return runtime.sessions
 
 

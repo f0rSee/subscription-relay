@@ -72,7 +72,7 @@ class SessionManager:
         return AdminSession(username=username, csrf_token=csrf_token)
 
 
-def require_admin(request: Request) -> AdminSession:
+async def require_admin(request: Request) -> AdminSession:
     manager: SessionManager = request.app.state.runtime.sessions
     session = manager.read_cookie(request.cookies.get(SESSION_COOKIE))
     if session is None:

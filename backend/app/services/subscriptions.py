@@ -9,8 +9,9 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import unquote, urlsplit
 
 import httpx
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import lazyload
 
 from ..config import Settings
 from ..device_settings import DeviceSettings
@@ -263,6 +264,8 @@ async def persist_subscription_syncs(
     errors: dict[str, Exception],
     secret_box: SecretBox,
     expected_versions: dict[str, datetime] | None = None,
+    *,
+    fresh_uris: dict[str, str] | None = None,
 ) -> set[str]:
     subscription_ids = {prepared.subscription_id for prepared in prepared_syncs} | set(
         errors
@@ -306,22 +309,25 @@ async def persist_subscription_syncs(
         subscription.id: subscription
         for subscription in (
             await session.scalars(
-                select(Subscription).where(Subscription.id.in_(subscription_ids))
+                select(Subscription)
+                .options(lazyload(Subscription.device_settings))
+                .where(Subscription.id.in_(subscription_ids))
             )
         ).all()
     }
     successful_ids = {prepared.subscription_id for prepared in prepared_syncs}
-    existing_by_subscription: dict[str, dict[str, Node]] = {
-        subscription_id: {} for subscription_id in successful_ids
-    }
+    existing_by_subscription = {source: set() for source in successful_ids}
     if successful_ids:
-        existing_nodes = (
-            await session.scalars(
-                select(Node).where(Node.subscription_id.in_(successful_ids))
+        existing_nodes = await session.execute(
+            select(Node.subscription_id, Node.id).where(
+                Node.subscription_id.in_(successful_ids)
             )
-        ).all()
-        for node in existing_nodes:
-            existing_by_subscription[node.subscription_id][node.id] = node
+        )
+        for source, node_id in existing_nodes:
+            existing_by_subscription[source].add(node_id)
+
+    inserts = []
+    updates = []
     usage_by_subscription = {
         usage.subscription_id: usage
         for usage in (
@@ -354,29 +360,32 @@ async def persist_subscription_syncs(
                 f"{prepared.subscription_id}:{node_identity}".encode()
             ).hexdigest()
             active_ids.add(node_id)
-            node = existing.get(node_id)
-            if node is None:
-                node = Node(
-                    id=node_id,
-                    subscription_id=prepared.subscription_id,
-                    fingerprint=parsed.fingerprint,
-                    name=parsed.name,
-                    protocol=parsed.protocol,
-                    host=parsed.host,
-                    uri_ciphertext=secret_box.encrypt(parsed.uri),
-                    source_position=parsed.position,
-                    last_seen_at=prepared.synced_at,
-                )
-                session.add(node)
+            ciphertext = secret_box.encrypt(parsed.uri)
+            if fresh_uris is not None:
+                # Request-local only. A concurrent change produces a different
+                # ciphertext and the reader will decrypt the current DB value.
+                fresh_uris[ciphertext] = parsed.uri
+            values = dict(
+                id=node_id,
+                name=parsed.name,
+                protocol=parsed.protocol,
+                host=parsed.host,
+                uri_ciphertext=ciphertext,
+                source_position=parsed.position,
+                last_seen_at=prepared.synced_at,
+            )
+            if node_id in existing:
+                updates.append(values)
             else:
-                node.name = parsed.name
-                node.protocol = parsed.protocol
-                node.host = parsed.host
-                node.uri_ciphertext = secret_box.encrypt(parsed.uri)
-                node.source_position = parsed.position
-                node.last_seen_at = prepared.synced_at
+                inserts.append(
+                    dict(
+                        values,
+                        subscription_id=prepared.subscription_id,
+                        fingerprint=parsed.fingerprint,
+                    )
+                )
 
-        stale_node_ids.update(set(existing) - active_ids)
+        stale_node_ids.update(existing - active_ids)
 
         subscription.status = "healthy"
         subscription.node_count = len(prepared.nodes)
@@ -405,6 +414,12 @@ async def persist_subscription_syncs(
             usage.expire = prepared.usage.expire
             usage.updated_at = prepared.synced_at
 
+    if inserts:
+        await session.execute(
+            insert(Node).execution_options(render_nulls=True), inserts
+        )
+    if updates:
+        await session.execute(update(Node), updates)
     if stale_node_ids:
         await session.execute(delete(Node).where(Node.id.in_(stale_node_ids)))
 
